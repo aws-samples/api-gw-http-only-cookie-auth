@@ -110,11 +110,11 @@ describe("ApiGwHttpOnlyCookieAuthStack", () => {
     });
 
     test.each(["getProtectedResource", "oAuth2Callback", "oAuth2Authorizer"])(
-      "%s uses Node.js 24 on arm64 with reserved concurrency 1",
+      "%s uses Node.js 26 on arm64 with reserved concurrency 1",
       (functionName) => {
         template.hasResourceProperties("AWS::Lambda::Function", {
           FunctionName: functionName,
-          Runtime: "nodejs24.x",
+          Runtime: "nodejs26.x",
           Architectures: ["arm64"],
           Handler: "index.handler",
           ReservedConcurrentExecutions: 1,
