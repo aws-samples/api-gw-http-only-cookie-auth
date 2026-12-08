@@ -1,4 +1,5 @@
-# Version updates. CI (.github/workflows/ci.yml) tests every pull request.
+# Version updates. CI (.github/workflows/ci.yml) tests every pull request, and minor and patch
+# updates of npm packages merge on their own once it passes (.github/workflows/dependabot-auto-merge.yml).
 # Security updates are switched on in the repository settings and are not delayed by the cooldown.
 version: 2
 updates:
@@ -19,10 +20,17 @@ updates:
       # One pull request per directory for all minor and patch updates
       minor-and-patch:
         patterns: ["*"]
+        # A new Prettier version can format differently, which fails the Lint check until someone
+        # runs npm run format. Its own pull request keeps that from holding up the other updates.
+        exclude-patterns: [prettier]
         update-types: [minor, patch]
       # ts-jest declares which Jest major versions it supports, so their majors move together
       jest-major:
         patterns: [jest, ts-jest, "@types/jest"]
+        update-types: [major]
+      # typescript-eslint and eslint-plugin-jest declare which ESLint major versions they support
+      eslint-major:
+        patterns: [eslint, "@eslint/js", typescript-eslint, eslint-plugin-jest]
         update-types: [major]
     ignore:
       # TypeScript 7 has no compiler API in its npm package, and ts-jest and ts-node need it

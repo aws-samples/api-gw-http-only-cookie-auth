@@ -1,0 +1,40 @@
+name: Dependabot auto-merge
+
+# Turns on GitHub's auto-merge for Dependabot pull requests with minor and patch updates of npm
+# packages. GitHub merges them once the checks that the ruleset on main requires have passed.
+on: pull_request
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  auto-merge:
+    name: Enable auto-merge
+    # Only pull requests that Dependabot opened in this repository, not in forks
+    if: github.event.pull_request.user.login == 'dependabot[bot]' && github.repository == 'aws-samples/api-gw-http-only-cookie-auth'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Dependabot's workflow token is read-only unless the workflow asks for more
+    permissions:
+      contents: write # to merge the pull request
+      pull-requests: write # to turn on auto-merge
+    steps:
+      # Fails, and so skips the next step, if anyone other than Dependabot pushed to the branch
+      - name: Read the update metadata
+        id: metadata
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+
+      # Major updates need a person. GitHub Actions updates change workflow files, and GitHub
+      # does not let the workflow token merge those, so they are merged by hand.
+      - name: Enable auto-merge
+        if: >-
+          steps.metadata.outputs.package-ecosystem == 'npm_and_yarn' &&
+          (steps.metadata.outputs.update-type == 'version-update:semver-minor' ||
+          steps.metadata.outputs.update-type == 'version-update:semver-patch')
+        run: gh pr merge --auto --squash "$PR_URL"
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ github.token }}
