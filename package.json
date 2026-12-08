@@ -9,6 +9,8 @@
     "deploy": "cdk bootstrap && cdk deploy",
     "test": "jest",
     "typecheck": "tsc --noEmit",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "prepare": "node scripts/install-git-hooks.js"
   },
   "dependencies": {
@@ -26,6 +28,7 @@
     "@types/node": "^26.6.11",
     "aws-cdk": "^2.1149.0",
     "jest": "^30.5.2",
+    "prettier": "3.10.1",
     "ts-jest": "^29.4.15",
     "ts-node": "^10.9.2",
     "typescript": "~6.0.3"

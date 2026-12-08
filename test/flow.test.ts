@@ -86,7 +86,13 @@ describe("OAuth2 flow and authentication check", () => {
     const accessToken = signJwt(accessTokenClaims());
     tokenResponse = {
       status: 200,
-      body: { access_token: accessToken, id_token: "id", refresh_token: "refresh", token_type: "Bearer", expires_in: 3600 },
+      body: {
+        access_token: accessToken,
+        id_token: "id",
+        refresh_token: "refresh",
+        token_type: "Bearer",
+        expires_in: 3600,
+      },
     };
 
     // Figure 1: after sign-in, Cognito redirects the browser to /oauth2/callback with a code
