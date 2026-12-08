@@ -1,6 +1,4 @@
-import * as path from "path";
-
-const LAMBDA_DIR = path.join(__dirname, "../src/oAuth2Callback");
+import { CALLBACK_DIR as LAMBDA_DIR, CallbackHandler, CallbackResponse } from "./support/callback";
 
 const ENV = {
   TOKEN_ENDPOINT: "https://example-domain.auth.us-east-1.amazoncognito.com/oauth2/token",
@@ -9,7 +7,7 @@ const ENV = {
 };
 
 describe("oAuth2Callback handler", () => {
-  let handler: (event: unknown) => Promise<any>;
+  let handler: CallbackHandler;
   let postMock: jest.Mock;
   const originalEnv = process.env;
 
@@ -84,7 +82,7 @@ describe("oAuth2Callback handler", () => {
 
   describe("successful response", () => {
     const TOKEN = "eyJhbGciOiJSUzI1NiJ9.payload.signature";
-    let res: any;
+    let res: CallbackResponse;
 
     beforeEach(async () => {
       postMock.mockResolvedValue({ data: { access_token: TOKEN, id_token: "id", refresh_token: "r" } });
@@ -93,11 +91,11 @@ describe("oAuth2Callback handler", () => {
 
     test("redirects to the app root with 302", () => {
       expect(res.statusCode).toBe(302);
-      expect(res.headers.Location).toBe("/");
+      expect(res.headers?.Location).toBe("/");
     });
 
     test("sets only the access token as the cookie value", () => {
-      const cookie: string = res.headers["Set-Cookie"];
+      const cookie = res.headers!["Set-Cookie"];
       expect(cookie.split(";")[0]).toBe(`accessToken=${TOKEN}`);
       expect(cookie).not.toContain("id_token");
       expect(cookie).not.toContain("refresh");
@@ -105,8 +103,8 @@ describe("oAuth2Callback handler", () => {
 
     // OWASP: verify cookies are only set with the approved security attributes
     test("cookie has exactly the approved attributes", () => {
-      const attributes = (res.headers["Set-Cookie"] as string)
-        .split(";")
+      const attributes = res
+        .headers!["Set-Cookie"].split(";")
         .slice(1)
         .map((a) => a.trim());
       expect(attributes.sort()).toEqual(["HttpOnly", "Path=/", "SameSite=Lax", "Secure"].sort());

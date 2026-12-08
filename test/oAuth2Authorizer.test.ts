@@ -102,8 +102,14 @@ describe("oAuth2Authorizer handler", () => {
         "issuer from another user pool",
         () => signJwt(accessTokenClaims({ iss: `https://cognito-idp.${REGION}.amazonaws.com/${REGION}_Other` })),
       ],
-      ["signed by an unknown key", () => signJwt(accessTokenClaims(), { privateKey: otherKey.privateKey, kid: "unknown-key" })],
-      ["signed by another key under a known kid", () => signJwt(accessTokenClaims(), { privateKey: otherKey.privateKey })],
+      [
+        "signed by an unknown key",
+        () => signJwt(accessTokenClaims(), { privateKey: otherKey.privateKey, kid: "unknown-key" }),
+      ],
+      [
+        "signed by another key under a known kid",
+        () => signJwt(accessTokenClaims(), { privateKey: otherKey.privateKey }),
+      ],
       [
         "tampered payload",
         () => {
@@ -111,10 +117,7 @@ describe("oAuth2Authorizer handler", () => {
           return `${h}.${b64url(accessTokenClaims({ sub: "admin" }))}.${s}`;
         },
       ],
-      [
-        "unsigned (alg none)",
-        () => `${b64url({ alg: "none", typ: "JWT", kid: KID })}.${b64url(accessTokenClaims())}.`,
-      ],
+      ["unsigned (alg none)", () => `${b64url({ alg: "none", typ: "JWT", kid: KID })}.${b64url(accessTokenClaims())}.`],
       ["not a JWT", () => "not-a-jwt"],
     ])("%s", async (_desc, makeToken) => {
       await expect(handler(event([`accessToken=${makeToken()}`]))).resolves.toEqual({ isAuthorized: false });

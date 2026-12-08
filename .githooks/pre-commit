@@ -1,5 +1,5 @@
 #!/bin/sh
-# Runs the unit test suite before every commit. Skip once with: git commit --no-verify
+# Checks formatting and lint, then runs the unit test suite, before every commit. Skip once with: git commit --no-verify
 set -e
 
 repo_root="$(git rev-parse --show-toplevel)"
@@ -12,6 +12,13 @@ for dir in src/oAuth2Authorizer src/oAuth2Callback; do
     exit 1
   fi
 done
+
+echo "pre-commit: checking formatting and lint..."
+npm run --silent format:check || {
+  echo "pre-commit: run 'npm run format' to fix the formatting." >&2
+  exit 1
+}
+npm run --silent lint
 
 echo "pre-commit: running unit tests..."
 npm test --silent

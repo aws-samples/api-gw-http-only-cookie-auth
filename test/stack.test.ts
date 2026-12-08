@@ -144,10 +144,7 @@ describe("ApiGwHttpOnlyCookieAuthStack", () => {
             CLIENT_ID: { Ref: clientId },
             REDIRECT_URI: apiUrl("/oauth2/callback"),
             TOKEN_ENDPOINT: {
-              "Fn::Join": [
-                "",
-                Match.arrayWith([{ Ref: domainId }, Match.stringLikeRegexp("/oauth2/token$")]),
-              ],
+              "Fn::Join": ["", Match.arrayWith([{ Ref: domainId }, Match.stringLikeRegexp("/oauth2/token$")])],
             },
           },
         },
@@ -229,9 +226,7 @@ describe("ApiGwHttpOnlyCookieAuthStack", () => {
     });
 
     test("exports a sign-in URL that redirects to the callback", () => {
-      const outputs = Object.values(
-        template.findOutputs("*", { Description: "Use this URL to sign-in to your app" }),
-      );
+      const outputs = Object.values(template.findOutputs("*", { Description: "Use this URL to sign-in to your app" }));
       expect(outputs).toHaveLength(1);
       const serialized = JSON.stringify(outputs[0].Value);
       expect(serialized).toContain("/login?client_id=");

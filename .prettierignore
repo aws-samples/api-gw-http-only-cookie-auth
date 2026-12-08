@@ -1,0 +1,2 @@
+# Written by npm. Prettier also skips everything in .gitignore.
+package-lock.json

@@ -1,7 +1,7 @@
 import * as http from "http";
 import { AddressInfo } from "net";
-import * as path from "path";
 import { AuthorizerHandler, loadAuthorizer } from "./support/authorizer";
+import { CALLBACK_DIR, CallbackHandler } from "./support/callback";
 import { accessTokenClaims, CLIENT_ID, signJwt, USER_POOL_ID } from "./support/jwt";
 
 /**
@@ -13,10 +13,7 @@ import { accessTokenClaims, CLIENT_ID, signJwt, USER_POOL_ID } from "./support/j
  * The stand-in listens on 127.0.0.1 only, and the authorizer's JWKS is preloaded.
  */
 
-const CALLBACK_DIR = path.join(__dirname, "../src/oAuth2Callback");
 const REDIRECT_URI = "https://abc123.execute-api.us-east-1.amazonaws.com/oauth2/callback";
-
-type CallbackResponse = { statusCode: number; headers?: Record<string, string>; body?: string };
 
 interface TokenRequest {
   method?: string;
@@ -43,7 +40,7 @@ describe("OAuth2 flow and authentication check", () => {
   let tokenEndpoint: string;
   let tokenRequests: TokenRequest[];
   let tokenResponse: { status: number; body: unknown };
-  let callback: (event: unknown) => Promise<CallbackResponse>;
+  let callback: CallbackHandler;
   let authorizer: AuthorizerHandler;
 
   beforeAll(async () => {
@@ -86,7 +83,13 @@ describe("OAuth2 flow and authentication check", () => {
     const accessToken = signJwt(accessTokenClaims());
     tokenResponse = {
       status: 200,
-      body: { access_token: accessToken, id_token: "id", refresh_token: "refresh", token_type: "Bearer", expires_in: 3600 },
+      body: {
+        access_token: accessToken,
+        id_token: "id",
+        refresh_token: "refresh",
+        token_type: "Bearer",
+        expires_in: 3600,
+      },
     };
 
     // Figure 1: after sign-in, Cognito redirects the browser to /oauth2/callback with a code
