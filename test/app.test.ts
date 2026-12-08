@@ -31,7 +31,16 @@ Promise.resolve(handler(JSON.parse(event))).then((result) => {
 
 const readJson = (file: string) => JSON.parse(fs.readFileSync(file, "utf8"));
 
-type Resource = { Type: string; Properties: Record<string, any> };
+/** The AWS::Lambda::Function properties that these tests read */
+interface FunctionProperties {
+  FunctionName: string;
+  Handler: string;
+  Runtime: string;
+  /** S3Key for a code asset, ZipFile for inline code */
+  Code: { S3Key?: string; ZipFile?: string };
+}
+
+type Template = { Resources: Record<string, { Type: string; Properties: unknown }> };
 
 /** Runs the handler in a new Node.js process from `dir` with only `env`, similar to a Lambda cold start. */
 function invoke(dir: string, handler: string, event: unknown, env: Record<string, string> = {}) {
@@ -46,7 +55,7 @@ function invoke(dir: string, handler: string, event: unknown, env: Record<string
 describe("CDK app", () => {
   let outdir: string;
   /** Properties of each AWS::Lambda::Function, by FunctionName */
-  let functions: Record<string, Record<string, any>>;
+  let functions: Record<string, FunctionProperties>;
   let fileAssets: Record<string, { source: { path: string }; destinations: Record<string, { objectKey: string }> }>;
 
   beforeAll(() => {
@@ -57,11 +66,12 @@ describe("CDK app", () => {
       env: { ...process.env, CDK_OUTDIR: outdir },
       stdio: "pipe",
     });
-    const template = readJson(path.join(outdir, `${STACK}.template.json`));
+    const template: Template = readJson(path.join(outdir, `${STACK}.template.json`));
     functions = Object.fromEntries(
-      Object.values<Resource>(template.Resources)
+      Object.values(template.Resources)
         .filter((resource) => resource.Type === "AWS::Lambda::Function")
-        .map((resource) => [resource.Properties.FunctionName, resource.Properties]),
+        .map((resource) => resource.Properties as FunctionProperties)
+        .map((properties) => [properties.FunctionName, properties]),
     );
     fileAssets = readJson(path.join(outdir, `${STACK}.assets.json`)).files;
   }, 120_000);
@@ -97,7 +107,7 @@ describe("CDK app", () => {
     const { Code, Handler } = functions.getProtectedResource;
     // CloudFormation stores inline (ZipFile) code for Node.js functions as index.js
     const dir = fs.mkdtempSync(path.join(outdir, "inline-"));
-    fs.writeFileSync(path.join(dir, "index.js"), Code.ZipFile);
+    fs.writeFileSync(path.join(dir, "index.js"), Code.ZipFile!);
     expect(invoke(dir, Handler, {}).result).toEqual({ statusCode: 200, body: JSON.stringify("Hello from Lambda!") });
   });
 
