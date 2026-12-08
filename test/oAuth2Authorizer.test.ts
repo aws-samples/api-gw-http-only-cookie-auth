@@ -1,5 +1,5 @@
-import { generateKeyPairSync, KeyObject, sign } from "crypto";
-import * as path from "path";
+import { AuthorizerHandler, loadAuthorizer as loadHandler } from "./support/authorizer";
+import { accessTokenClaims, b64url, CLIENT_ID, KID, newKey, REGION, signJwt, USER_POOL_ID } from "./support/jwt";
 
 /**
  * These tests run the real aws-jwt-verify verification against JWTs signed with a
@@ -7,75 +7,13 @@ import * as path from "path";
  * calls to Cognito are made.
  */
 
-const LAMBDA_DIR = path.join(__dirname, "../src/oAuth2Authorizer");
-const REGION = "us-east-1";
-const USER_POOL_ID = `${REGION}_TestPool1`;
-const CLIENT_ID = "test-client-id";
-const ISSUER = `https://cognito-idp.${REGION}.amazonaws.com/${USER_POOL_ID}`;
 const GLOBAL_ISSUER = `https://issuer-cognito-idp.${REGION}.amazonaws.com/${USER_POOL_ID}`;
-const KID = "test-key-1";
 
-function newKey(kid: string) {
-  const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
-  const jwk = { ...publicKey.export({ format: "jwk" }), kid, alg: "RS256", use: "sig" };
-  return { privateKey, jwk };
-}
-
-const signingKey = newKey(KID);
 const otherKey = newKey("unknown-key");
-
-const b64url = (obj: unknown) => Buffer.from(JSON.stringify(obj)).toString("base64url");
-
-function signJwt(
-  payload: Record<string, unknown>,
-  { privateKey = signingKey.privateKey, kid = KID }: { privateKey?: KeyObject; kid?: string } = {},
-) {
-  const input = `${b64url({ alg: "RS256", typ: "JWT", kid })}.${b64url(payload)}`;
-  return `${input}.${sign("RSA-SHA256", Buffer.from(input), privateKey).toString("base64url")}`;
-}
-
-function accessTokenClaims(overrides: Record<string, unknown> = {}) {
-  const now = Math.floor(Date.now() / 1000);
-  return {
-    sub: "user-sub-1",
-    iss: ISSUER,
-    client_id: CLIENT_ID,
-    token_use: "access",
-    scope: "openid email",
-    auth_time: now,
-    iat: now,
-    exp: now + 3600,
-    jti: "jti-1",
-    username: "user@example.com",
-    ...overrides,
-  };
-}
-
-type Handler = (event: unknown) => Promise<{ isAuthorized: boolean }>;
-
-/** Loads the Lambda module fresh, capturing the module-scoped verifier to preload its JWKS. */
-function loadHandler(env: Record<string, string | undefined>) {
-  let handler!: Handler;
-  let createSpy!: jest.SpyInstance;
-  jest.isolateModules(() => {
-    Object.assign(process.env, env);
-    for (const [k, v] of Object.entries(env)) if (v === undefined) delete process.env[k];
-    // Resolve from the Lambda's own node_modules, the same module instance index.js uses
-    const { CognitoJwtVerifier } = require(require.resolve("aws-jwt-verify", { paths: [LAMBDA_DIR] }));
-    const create = CognitoJwtVerifier.create.bind(CognitoJwtVerifier);
-    createSpy = jest.spyOn(CognitoJwtVerifier, "create").mockImplementation((...args: unknown[]) => {
-      const verifier = create(...args);
-      verifier.cacheJwks({ keys: [signingKey.jwk] });
-      return verifier;
-    });
-    handler = require(LAMBDA_DIR).handler;
-  });
-  return { handler, createSpy };
-}
 
 describe("oAuth2Authorizer handler", () => {
   const originalEnv = process.env;
-  let handler: Handler;
+  let handler: AuthorizerHandler;
   let logSpy: jest.SpyInstance;
   let errorSpy: jest.SpyInstance;
 

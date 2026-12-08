@@ -8,6 +8,7 @@
     "predeploy": "npm i && cd ./src/oAuth2Authorizer && npm i && cd ../oAuth2Callback && npm i",
     "deploy": "cdk bootstrap && cdk deploy",
     "test": "jest",
+    "typecheck": "tsc --noEmit",
     "prepare": "node scripts/install-git-hooks.js"
   },
   "dependencies": {

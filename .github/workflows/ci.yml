@@ -1,0 +1,81 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # .nvmrc holds the Node.js major version of the Lambda runtime (checked by test/app.test.ts)
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            src/oAuth2Authorizer/package-lock.json
+            src/oAuth2Callback/package-lock.json
+
+      # npm ci installs the exact lockfile versions and fails if a lockfile is out of date.
+      # --ignore-scripts keeps dependency install scripts from running; nothing here needs them.
+      - name: Install dependencies
+        run: |
+          npm ci --ignore-scripts
+          npm ci --ignore-scripts --prefix src/oAuth2Authorizer
+          npm ci --ignore-scripts --prefix src/oAuth2Callback
+
+      - name: Verify registry signatures
+        run: |
+          npm audit signatures
+          npm audit signatures --prefix src/oAuth2Authorizer
+          npm audit signatures --prefix src/oAuth2Callback
+
+      - name: Type-check
+        run: npm run typecheck
+
+      - name: Test with coverage
+        run: npm test -- --coverage
+
+      # Proves that the CDK CLI version in package.json can read what aws-cdk-lib synthesizes,
+      # which `npm run deploy` relies on. The stack is environment-agnostic, so no AWS
+      # credentials are needed, and none are available here.
+      - name: Synthesize with the CDK CLI
+        run: npx cdk synth --quiet
+        env:
+          AWS_EC2_METADATA_DISABLED: "true"
+
+  dependency-review:
+    name: Dependency review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Fails when the pull request adds a dependency version with a known vulnerability
+      - name: Review dependency changes
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-scopes: runtime, development

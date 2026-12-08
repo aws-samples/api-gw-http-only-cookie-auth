@@ -80,16 +80,29 @@ To verify that the `oAuth2Authorizer` Lambda function works correctly you need t
 
 You did it 🎉
 
-### Unit tests
+### Automated tests
 
-Unit tests cover the CDK stack and both Lambda functions. They run offline and need no AWS credentials:
+The automated tests run offline and need no AWS credentials:
 
 ```bash
-npm run predeploy   # installs root and Lambda dependencies
-npm test
+npm run predeploy        # installs root and Lambda dependencies
+npm test                 # runs all tests
+npm run typecheck        # type-checks the TypeScript code
+npm test -- --coverage   # runs all tests and enforces 100% coverage, as CI does
 ```
 
+- `test/stack.test.ts` checks the CloudFormation template that the CDK stack produces.
+- `test/oAuth2Callback.test.ts` and `test/oAuth2Authorizer.test.ts` test the two Lambda functions. The authorizer tests verify real JWTs, signed with a key generated for the test run.
+- `test/flow.test.ts` runs the OAuth2 flow and the authentication check together. The callback exchanges the code over HTTP with a local stand-in for the Cognito token endpoint, and the authorizer verifies the cookie that the callback set.
+- `test/app.test.ts` synthesizes the whole app the way the CDK CLI does. It runs each Lambda function's code in a separate Node.js process to check that the code asset contains all of its dependencies. It also checks that `.nvmrc` names the Node.js version of the Lambda runtime.
+
 `npm install` also installs a Git pre-commit hook (from `.githooks/`) that runs the tests before every commit. It is linked into `.git/hooks/` and does not change `core.hooksPath`. To skip it once, use `git commit --no-verify`.
+
+### Continuous integration
+
+The [CI workflow](.github/workflows/ci.yml) runs on every push to `main` and on every pull request. It installs the dependencies from the lockfiles, verifies their registry signatures, type-checks, runs the tests with coverage, and synthesizes the app with the CDK CLI version from `package.json`. On pull requests, [dependency review](https://docs.github.com/en/code-security/supply-chain-security/understanding-your-software-supply-chain/about-dependency-review) fails if the change adds a dependency version with a known vulnerability.
+
+[Dependabot](.github/dependabot.yml) proposes version updates every week for the npm packages in the root and in both Lambda directories, and for the GitHub Actions in the workflow. Minor and patch updates arrive as one pull request per directory, once a release is a week old.
 
 ## Tear down
 
