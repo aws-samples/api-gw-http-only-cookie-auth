@@ -2,7 +2,8 @@ import * as cdk from "aws-cdk-lib";
 import { Match, Template } from "aws-cdk-lib/assertions";
 import { ApiGwHttpOnlyCookieAuthStack } from "../lib/api-gw-http-only-cookie-auth-stack";
 
-// Note: no snapshot test, because the Cognito domain prefix contains randomUUID().
+// No snapshot test: the Lambda code asset hashes change with every dependency update, so a
+// snapshot would fail every Dependabot pull request.
 describe("ApiGwHttpOnlyCookieAuthStack", () => {
   let template: Template;
 
@@ -209,14 +210,21 @@ describe("ApiGwHttpOnlyCookieAuthStack", () => {
       });
     });
 
-    test("hosted UI domain uses an http-only-cookie- prefix with a UUID suffix", () => {
+    test("hosted UI domain prefix is http-only-cookie- followed by the UUID in the stack ID", () => {
       template.resourceCountIs("AWS::Cognito::UserPoolDomain", 1);
+      // A stack ID looks like arn:aws:cloudformation:<region>:<account>:stack/<stack name>/<UUID>
+      const stackUuid = { "Fn::Select": [2, { "Fn::Split": ["/", { Ref: "AWS::StackId" }] }] };
       template.hasResourceProperties("AWS::Cognito::UserPoolDomain", {
-        Domain: Match.stringLikeRegexp(
-          "^http-only-cookie-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
-        ),
+        Domain: { "Fn::Join": ["", ["http-only-cookie-", stackUuid]] },
       });
     });
+  });
+
+  // A user pool can have only one prefix domain, and CloudFormation creates a replacement before
+  // it deletes the old resource. A domain prefix that changed between deploys failed the update.
+  test("synthesizes the same template every time, so a redeploy doesn't replace the hosted UI domain", () => {
+    const again = Template.fromStack(new ApiGwHttpOnlyCookieAuthStack(new cdk.App(), "TestStack"));
+    expect(again.toJSON()).toEqual(template.toJSON());
   });
 
   describe("Outputs", () => {

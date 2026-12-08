@@ -1,11 +1,10 @@
 import { HttpApi, HttpMethod } from "aws-cdk-lib/aws-apigatewayv2";
 import { HttpLambdaAuthorizer, HttpLambdaResponseType } from "aws-cdk-lib/aws-apigatewayv2-authorizers";
 import { HttpLambdaIntegration } from "aws-cdk-lib/aws-apigatewayv2-integrations";
-import { CfnOutput, Duration, RemovalPolicy, Stack, StackProps } from "aws-cdk-lib";
+import { CfnOutput, Duration, Fn, RemovalPolicy, Stack, StackProps } from "aws-cdk-lib";
 import { UserPool } from "aws-cdk-lib/aws-cognito";
 import { Architecture, Code, Function, InlineCode, Runtime } from "aws-cdk-lib/aws-lambda";
 import { Construct } from "constructs";
-import { randomUUID } from "crypto";
 import * as path from "path";
 
 export class ApiGwHttpOnlyCookieAuthStack extends Stack {
@@ -41,9 +40,14 @@ export class ApiGwHttpOnlyCookieAuthStack extends Stack {
       },
     });
 
+    // Prefix domains are unique per Region across all accounts, so the prefix needs a unique part.
+    // The UUID at the end of the stack ID is assigned once, when CloudFormation creates the stack.
+    // It stays the same on every deploy, so the domain is never replaced: a user pool can have
+    // only one prefix domain, and a replacement would fail the stack update.
+    const stackUuid = Fn.select(2, Fn.split("/", this.stackId));
     const domain = userPool.addDomain("UserPoolDomain", {
       cognitoDomain: {
-        domainPrefix: "http-only-cookie" + "-" + randomUUID(),
+        domainPrefix: `http-only-cookie-${stackUuid}`,
       },
     });
     const signInUrl = domain.signInUrl(userPoolClient, {
