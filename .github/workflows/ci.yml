@@ -13,6 +13,8 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# The ruleset "Require CI on main" requires the checks Test, Lint and Dependency review by
+# these job names. Renaming a job blocks every merge until the ruleset is updated too.
 jobs:
   test:
     name: Test
