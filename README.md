@@ -97,6 +97,8 @@ npm run predeploy        # installs root and Lambda dependencies
 npm test                 # runs all tests
 npm run typecheck        # type-checks the TypeScript code
 npm test -- --coverage   # runs all tests and enforces 100% coverage, as CI does
+npm run lint             # lints with ESLint
+npm run format           # formats with Prettier (npm run format:check only checks)
 ```
 
 - `test/stack.test.ts` checks the CloudFormation template that the CDK stack produces.
@@ -104,13 +106,15 @@ npm test -- --coverage   # runs all tests and enforces 100% coverage, as CI does
 - `test/flow.test.ts` runs the OAuth2 flow and the authentication check together. The callback exchanges the code over HTTP with a local stand-in for the Cognito token endpoint, and the authorizer verifies the cookie that the callback set.
 - `test/app.test.ts` synthesizes the whole app the way the CDK CLI does. It runs each Lambda function's code in a separate Node.js process to check that the code asset contains all of its dependencies. It also checks that `.nvmrc` names the Node.js version of the Lambda runtime.
 
-`npm install` also installs a Git pre-commit hook (from `.githooks/`) that runs the tests before every commit. It is linked into `.git/hooks/` and does not change `core.hooksPath`. To skip it once, use `git commit --no-verify`.
+`npm install` also installs a Git pre-commit hook (from `.githooks/`) that checks formatting and lint and runs the tests before every commit. It is linked into `.git/hooks/` and does not change `core.hooksPath`. To skip it once, use `git commit --no-verify`.
 
 ### Continuous integration
 
-The [CI workflow](.github/workflows/ci.yml) runs on every push to `main` and on every pull request. It installs the dependencies from the lockfiles, verifies their registry signatures, type-checks, runs the tests with coverage, and synthesizes the app with the CDK CLI version from `package.json`. On pull requests, [dependency review](https://docs.github.com/en/code-security/supply-chain-security/understanding-your-software-supply-chain/about-dependency-review) fails if the change adds a dependency version with a known vulnerability.
+The [CI workflow](.github/workflows/ci.yml) runs on every push to `main` and on every pull request. The Test job installs the dependencies from the lockfiles, verifies their registry signatures, type-checks, runs the tests with coverage, and synthesizes the app with the CDK CLI version from `package.json`. The Lint job checks formatting and runs ESLint. On pull requests, [dependency review](https://docs.github.com/en/code-security/supply-chain-security/understanding-your-software-supply-chain/about-dependency-review) fails if the change adds a dependency version with a known vulnerability.
 
-[Dependabot](.github/dependabot.yml) proposes version updates every week for the npm packages in the root and in both Lambda directories, and for the GitHub Actions in the workflow. Minor and patch updates arrive as one pull request per directory, once a release is a week old.
+[Dependabot](.github/dependabot.yml) proposes version updates every week for the npm packages in the root and in both Lambda directories, and for the GitHub Actions in the workflows. Minor and patch updates arrive as one pull request per directory, once a release is a week old. Prettier gets its own pull request, because a new version can change the formatting.
+
+For minor and patch updates of npm packages, the [auto-merge workflow](.github/workflows/dependabot-auto-merge.yml) turns on GitHub's auto-merge. A repository ruleset on `main` requires the Test, Lint and Dependency review checks, so GitHub merges only once they pass. Major updates and GitHub Actions updates are merged by hand.
 
 ## Tear down
 
