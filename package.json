@@ -28,15 +28,15 @@
     "@eslint/js": "^10.0.1",
     "@types/jest": "^30.0.0",
     "@types/node": "^26.6.12",
-    "aws-cdk": "^2.1150.0",
-    "eslint": "^10.16.0",
-    "eslint-plugin-jest": "^29.17.4",
+    "aws-cdk": "^2.1151.0",
+    "eslint": "^10.17.0",
+    "eslint-plugin-jest": "^29.18.2",
     "globals": "^17.15.0",
     "jest": "^30.5.2",
     "prettier": "3.10.2",
     "ts-jest": "^29.4.15",
     "ts-node": "^10.9.2",
     "typescript": "~6.0.3",
-    "typescript-eslint": "^8.75.0"
+    "typescript-eslint": "^8.76.0"
   }
 }
